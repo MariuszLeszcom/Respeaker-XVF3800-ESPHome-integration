@@ -268,6 +268,7 @@ class RespeakerXVF3800 : public i2c::I2CDevice, public Component {
   // list: write [resid, cmd | 0x80, nbytes + 1], then read [status, data...]. Retries on CTRL_WAIT /
   // SERVICER_COMMAND_RETRY. Returns false on I2C error, unexpected status or when still busy.
   bool read_control_param(uint8_t resid, uint8_t cmd, uint8_t *out, uint8_t nbytes);
+  uint8_t read_last_status() const { return this->last_read_status_; }
   bool read_param_float(uint8_t resid, uint8_t cmd, float &out);
   bool read_param_int32(uint8_t resid, uint8_t cmd, int32_t &out);
   bool read_param_uint32(uint8_t resid, uint8_t cmd, uint32_t &out);
@@ -295,6 +296,7 @@ class RespeakerXVF3800 : public i2c::I2CDevice, public Component {
   void set_beam_locked_sensor(BeamLockedBinarySensor *beam_locked_sensor) { beam_locked_sensor_ = beam_locked_sensor; }
 
  protected:
+  uint8_t last_read_status_{0};
 #ifdef USE_RESPEAKER_XVF3800_STATE_CALLBACK
   CallbackManager<void(DFUAutomationState, float, RespeakerXVF3800UpdaterStatus)> state_callback_{};
 #endif

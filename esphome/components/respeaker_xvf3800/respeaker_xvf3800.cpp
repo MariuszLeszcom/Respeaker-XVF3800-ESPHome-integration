@@ -443,21 +443,22 @@ bool RespeakerXVF3800::read_control_param(uint8_t resid, uint8_t cmd, uint8_t *o
   const uint8_t req[] = {resid, static_cast<uint8_t>(cmd | CONFIGURATION_COMMAND_READ_BIT),
                          static_cast<uint8_t>(nbytes + 1)};
   uint8_t resp[65];
-  const uint8_t max_attempts = 8;
+  // The servicer can stay busy for several ms while the DSP is loaded: retry on any non-DONE status.
+  // last_read_status_: status byte of the last attempt (0xFF = I2C error), exposed for diagnostics.
+  const uint8_t max_attempts = 20;
   for (uint8_t attempt = 0; attempt < max_attempts; attempt++) {
     i2c::ErrorCode err = this->write_read(req, sizeof(req), resp, nbytes + 1);
     if (err != i2c::ERROR_OK) {
+      this->last_read_status_ = 0xFF;
       return false;
     }
     const uint8_t status = resp[0];
+    this->last_read_status_ = status;
     if (status == CTRL_DONE) {
       memcpy(out, &resp[1], nbytes);
       return true;
     }
-    if (status != CTRL_WAIT && status != SERVICER_COMMAND_RETRY) {
-      return false;
-    }
-    delayMicroseconds(500);
+    delayMicroseconds(1000);
   }
   return false;
 }
