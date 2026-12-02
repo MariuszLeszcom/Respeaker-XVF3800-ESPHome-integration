@@ -264,6 +264,15 @@ class RespeakerXVF3800 : public i2c::I2CDevice, public Component {
   void unlock_beam();
   bool is_beam_locked() const { return this->beam_locked_; }
 
+  // Generic control-parameter READ (2026-12-02, telemetry). Same frame as xvf_host.py / the Seeed I2C
+  // list: write [resid, cmd | 0x80, nbytes + 1], then read [status, data...]. Retries on CTRL_WAIT /
+  // SERVICER_COMMAND_RETRY. Returns false on I2C error, unexpected status or when still busy.
+  bool read_control_param(uint8_t resid, uint8_t cmd, uint8_t *out, uint8_t nbytes);
+  bool read_param_float(uint8_t resid, uint8_t cmd, float &out);
+  bool read_param_int32(uint8_t resid, uint8_t cmd, int32_t &out);
+  bool read_param_uint32(uint8_t resid, uint8_t cmd, uint32_t &out);
+  bool read_param_floats(uint8_t resid, uint8_t cmd, float *out, uint8_t count);
+
   // Generic control-parameter write (float) — same resid/cmd/payload protocol as
   // xvf_host.py's PARAMETERS table (e.g. AUDIO_MGR_MIC_GAIN = resid 35, cmd 0;
   // PP_AGCMAXGAIN = resid 17, cmd 11), sent over I2C instead of USB. Added because

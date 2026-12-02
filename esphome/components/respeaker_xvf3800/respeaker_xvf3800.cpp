@@ -436,6 +436,71 @@ bool RespeakerXVF3800::read_azimuth_radians_(float &out_radians, uint8_t beam_in
   return false;
 }
 
+bool RespeakerXVF3800::read_control_param(uint8_t resid, uint8_t cmd, uint8_t *out, uint8_t nbytes) {
+  if (out == nullptr || nbytes == 0 || nbytes > 64) {
+    return false;
+  }
+  const uint8_t req[] = {resid, static_cast<uint8_t>(cmd | CONFIGURATION_COMMAND_READ_BIT),
+                         static_cast<uint8_t>(nbytes + 1)};
+  uint8_t resp[65];
+  const uint8_t max_attempts = 8;
+  for (uint8_t attempt = 0; attempt < max_attempts; attempt++) {
+    i2c::ErrorCode err = this->write_read(req, sizeof(req), resp, nbytes + 1);
+    if (err != i2c::ERROR_OK) {
+      return false;
+    }
+    const uint8_t status = resp[0];
+    if (status == CTRL_DONE) {
+      memcpy(out, &resp[1], nbytes);
+      return true;
+    }
+    if (status != CTRL_WAIT && status != SERVICER_COMMAND_RETRY) {
+      return false;
+    }
+    delayMicroseconds(500);
+  }
+  return false;
+}
+
+bool RespeakerXVF3800::read_param_float(uint8_t resid, uint8_t cmd, float &out) {
+  uint8_t buf[4];
+  if (!this->read_control_param(resid, cmd, buf, sizeof(buf))) {
+    return false;
+  }
+  memcpy(&out, buf, sizeof(float));
+  return true;
+}
+
+bool RespeakerXVF3800::read_param_int32(uint8_t resid, uint8_t cmd, int32_t &out) {
+  uint8_t buf[4];
+  if (!this->read_control_param(resid, cmd, buf, sizeof(buf))) {
+    return false;
+  }
+  memcpy(&out, buf, sizeof(int32_t));
+  return true;
+}
+
+bool RespeakerXVF3800::read_param_uint32(uint8_t resid, uint8_t cmd, uint32_t &out) {
+  uint8_t buf[4];
+  if (!this->read_control_param(resid, cmd, buf, sizeof(buf))) {
+    return false;
+  }
+  memcpy(&out, buf, sizeof(uint32_t));
+  return true;
+}
+
+bool RespeakerXVF3800::read_param_floats(uint8_t resid, uint8_t cmd, float *out, uint8_t count) {
+  if (out == nullptr || count == 0 || count > 12) {
+    return false;
+  }
+  uint8_t buf[48];
+  if (!this->read_control_param(resid, cmd, buf, count * sizeof(float))) {
+    return false;
+  }
+  memcpy(out, buf, count * sizeof(float));
+  return true;
+}
+
 int RespeakerXVF3800::read_led_beam_direction() {
   float radians;
   // When locked, read beam 1 (the pinned fixed beam) straight from the chip;
