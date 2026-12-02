@@ -8,6 +8,7 @@
 #include "esphome/core/hal.h"
 
 #include <cinttypes>
+#include <cstdio>
 
 namespace esphome {
 namespace respeaker_xvf3800 {
@@ -281,7 +282,12 @@ bool RespeakerXVF3800::dfu_get_version_() {
     return false;
   }
 
-  std::string version = str_sprintf("%u.%u.%u", version_resp[1], version_resp[2], version_resp[3]);
+  // snprintf instead of str_sprintf: ESPHome 2026.11 moved str_sprintf out of core/helpers.h (alloc_helpers.h),
+  // a local buffer builds on every ESPHome version.
+  char version_buf[16];
+  snprintf(version_buf, sizeof(version_buf), "%u.%u.%u", static_cast<unsigned>(version_resp[1]),
+           static_cast<unsigned>(version_resp[2]), static_cast<unsigned>(version_resp[3]));
+  std::string version(version_buf);
   ESP_LOGI(TAG, "DFU version: %s", version.c_str());
   this->firmware_version_major_ = version_resp[1];
   this->firmware_version_minor_ = version_resp[2];
@@ -565,7 +571,10 @@ std::string RespeakerXVF3800::read_dfu_version() {
     err = this->read(data, 4);
     if (err == i2c::ERROR_OK && data[0] == 0) {
       ESP_LOGI(TAG, "Version request successful: %u.%u.%u", data[1], data[2], data[3]);
-      return str_sprintf("%u.%u.%u", data[1], data[2], data[3]);
+      char version_buf[16];
+      snprintf(version_buf, sizeof(version_buf), "%u.%u.%u", static_cast<unsigned>(data[1]),
+               static_cast<unsigned>(data[2]), static_cast<unsigned>(data[3]));
+      return std::string(version_buf);
     }
   }
   return "Unknown";
